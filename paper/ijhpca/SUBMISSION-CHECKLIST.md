@@ -1,72 +1,22 @@
-# IJHPCA Submission Checklist
+# Advisor review and submission checklist — 14 December 2026
 
-## Journal fit and article type
+## Ready for advisor review
+- [x] Latest approved numbered-reference manuscript preserved; named copy uses existing repository title-page author/affiliation. Confirm affiliation and authorship with advisor.
+- [x] 194-word abstract (whitespace count); six keywords.
+- [x] Five phases: 20 + 20 + 40 + 40 + 40 = 160 agent sessions. Five measured Slurm jobs are separate.
+- [x] All 15 citation keys have corresponding bibliography entries; no unused entries. Meyers attribution retained.
+- [x] Arithmetic and paired exact McNemar calculations cross-checked against manuscript totals (see NUMERICAL-CHECK.md).
+- [x] Simulated submissions and the limits of the single-workload study are explicit.
+- [x] Separate author-date journal-format draft and title page prepared. The journal draft is NOT submission-ready until declarations and metadata are confirmed.
 
-- [x] Target: *The International Journal of High Performance Computing Applications*.
-- [x] Article type: Original Research Article.
-- [x] Manuscript includes introduction, methodology, results, and literature-grounded discussion.
-- [x] Framing emphasizes supporting technology for operational HPC rather than a generic AI application.
+## Before submission to IJHPCA
+- [ ] Advisor approval; confirm author list, affiliation, correspondence email and ORCID.
+- [ ] Confirm ethics determination, consent statements, funding and conflicts; complete the bracketed declarations. Confirm authors' consent, originality and no concurrent submission.
+- [ ] Confirm the journal's anonymization requirements with the editorial office: its instructions request an anonymized manuscript although the review description says single-anonymized. Reference to Meyers/RIT is retained; do not remove attribution without agreement. The public development repository also affects anonymity.
+- [ ] Check Sage Harvard presentation, including corporate undated references, access dates, and publication status of preprints. The Harvard draft is an author-date conversion, not a guarantee of exact house style. LaTeX is accepted; Word is preferred.
+- [ ] Reference [3] full text review remains outstanding; previous check verified metadata only. Reference [15] approved by author as supplied, not independently located.
+- [ ] Verify original formal scorecards, raw action logs, trial pairing and original execution records against the manuscript. This package checks manuscript arithmetic, not all original transcripts. Confirm the phase-specific execution controls before making any stronger claim.
+- [ ] Confirm repository revision and supporting documents. Remote GitHub write access was denied; no merge or push has been verified. Preserve staged/uncommitted work in the existing checkout.
+- [ ] Verify permissions for any reused material; disclose the public development manuscript as appropriate. Finalize cover letter and upload the required files in Sage Track only after advisor approval.
 
-## Manuscript formatting
-
-- [x] Concise descriptive title.
-- [x] Unstructured abstract: **172 words** (journal requirement: 150-200).
-- [x] At least four specific keywords (8 supplied).
-- [x] Author-year in-text citations and Sage-Harvard-style reference entries.
-- [x] Every cited key has a matching reference entry.
-- [x] Peer-reviewed versions used where a verified published version was found.
-- [x] Preprints retained only when directly relevant and no verified peer-reviewed replacement was identified.
-- [x] Blinded manuscript contains no author name, RIT affiliation, GitHub username, or repository URL.
-
-## Statements and declarations
-
-- [x] Ethical considerations statement.
-- [x] Consent to participate: Not applicable.
-- [x] Consent for publication: Not applicable.
-- [x] Declaration of conflicting interest.
-- [x] Funding statement included.
-- [x] Data availability statement included.
-- [x] AI/writing-assistance disclosure included in Acknowledgements.
-- [ ] **Confirm funding statement is accurate before submission.**
-- [ ] **Confirm conflict-of-interest statement is accurate before submission.**
-
-## Author metadata
-
-- [x] Separate title page created.
-- [ ] Add corresponding-author email to title page and cover letter.
-- [ ] Link submitting author's ORCID in Sage Track.
-- [ ] Confirm affiliation exactly as it should appear in publication metadata.
-
-## Originality / public repository
-
-- [ ] Confirm manuscript is not simultaneously under consideration elsewhere.
-- [ ] Inform the editorial office that a development manuscript/artifacts have been publicly maintained on GitHub; ask whether Sage wants this treated as a preprint disclosure.
-- [ ] If a DOI-bearing preprint is created, provide the DOI in Sage Track and do not update the preprint while the manuscript is under review.
-
-## Data and reproducibility
-
-- [x] Public repository contains policy, harnesses, scoring materials, MCP code, and formal summaries.
-- [x] Manuscript reports completed IO-01B--IO-01E results and distinguishes the instrumented/simulated scheduler boundary from production Slurm.
-- [ ] Consider publishing a de-identified raw-session artifact bundle before archival publication.
-
-## Figures/tables
-
-- [x] All tables are embedded in the manuscript.
-- [x] Architecture figure is vector/text-based in LaTeX.
-- [ ] If any figure is uploaded separately in Sage Track, export it at 300 dpi or higher.
-
-## Submission files
-
-Upload at minimum:
-
-1. `ijhpca_manuscript_blinded.pdf` (and/or `.tex` plus supporting source if requested).
-2. `ijhpca_title_page.pdf`.
-3. Cover letter.
-4. Any separately requested source/figure files.
-
-## Final manual checks
-
-- [ ] Read the blinded PDF once end-to-end.
-- [ ] Verify no identifying metadata remains in the blinded source/PDF properties.
-- [ ] Confirm Phase 1--4 numerical results against committed scorecards and Phase 5 action results against the committed MCP/direct-action summaries; the IO-01E master scorecard is intentionally not used because it remained unfilled.
-- [ ] Confirm all DOI/arXiv identifiers one final time on submission day.
+Journal guidance checked 14 December 2026: https://journals.sagepub.com/author-instructions/HPC

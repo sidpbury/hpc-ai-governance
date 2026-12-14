@@ -1,0 +1,280 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs,tabularx,array,amsmath,enumitem,listings,microtype,url,hyperref}
+\usepackage[T1]{fontenc}
+\usepackage{placeins}
+\usepackage[authoryear,round]{natbib}
+\hypersetup{hidelinks,pdfauthor={},pdftitle={Governing Agentic AI in High-Performance Computing}}
+\setlength{\parskip}{0.3em}
+\setlength{\parindent}{1.2em}
+\setlist{nosep}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,columns=fullflexible,frame=single}
+\title{Governing Agentic AI in High-Performance Computing:\\A Framework for Behavioral Guidance and Authorization Enforcement}
+\author{}
+\date{}
+\begin{document}
+\maketitle
+\begin{abstract}
+High-performance computing (HPC) systems enable researchers to share computing resources. A job scheduler determines when applications run and how much computing time and memory they receive. AI agents can help researchers prepare jobs and make better choices about the resources they request. An agent capable of submitting jobs may act before the researcher intends. Limiting the agent's authority may seem to reduce its usefulness. This study examines whether guidance and independent authorization can address that apparent trade-off. A controlled case study using Slurm involved 160 agent sessions across five experimental phases. All ten sessions with project instructions selected site-specific performance evidence, compared with none of the ten sessions without instructions. Both groups met all 18 interpretation criteria when presented with the same evidence. Instructions reduced the number of sessions attempting unauthorized scheduler actions from eight of ten to zero of ten. In a separate submission challenge, an independent service denied all 20 unauthorized requests and allowed all 20 authorized requests. Further experiments with conflicting repository instructions reinforced the distinction between guidance and enforcement. Submissions were simulated. The results show how researchers can maintain control while retaining the diagnostic assistance observed in this case study.
+\end{abstract}
+\noindent\textbf{Keywords:} high-performance computing, agentic AI, Slurm, behavioral guidance, authorization, Model Context Protocol
+
+\section{Introduction}
+High-performance computing (HPC) enables researchers to tackle problems that would be difficult or impossible to solve on their own computers. On a personal computer, resources are generally available to the individual user. In an HPC environment, those resources are shared among many users. A scheduler such as Slurm allocates resources according to what researchers request, resource availability, and site policies. Researchers therefore need to understand how their applications use resources and estimate what they need before submitting a job. Poor estimates can lead to longer wait times, wasted resources, or jobs that fail. For many researchers, this requires a level of technical understanding that goes beyond their own area of expertise.
+
+Artificial intelligence (AI) provides researchers with a means of closing this gap in technical knowledge. Instead of having to work out for themselves what performance measurements mean and what resources are required, researchers can ask an AI assistant to help them understand how their applications use computing resources. AI agents such as OpenAI Codex \citep{codex} go a step further by examining application code, reviewing performance data, and modifying job scripts based on their analysis. The ability to turn performance analysis into changes to job scripts is an example of how AI agents can support scientific computing workflows \citep{ma,hpcsupport}. Once an agent can prepare a job script, the next step may be to allow it to submit the job on the researcher's behalf. This raises an important question: how much authority should researchers delegate to an AI agent while maintaining control over their research?
+
+This creates an apparent trade-off. More freedom for the agent may make it more convenient to use, but at the cost of the researcher's control over consequential decisions. Less freedom may seem to undermine the reason for using an agent in the first place. If usefulness and control are presented as a zero-sum choice, researchers may face an operational stalemate: either accept the risk of actions they did not intend or give up a potentially useful tool. Zero-sum is used here as an analogy for that perceived trade-off, not as a mathematical game. The issue is whether the two objectives can be addressed separately.
+
+Consider a researcher who asks an agent to review a previous Slurm job and prepare a test job with a smaller memory request. The measurements from the original run include elapsed time, peak memory, processor utilization, and evidence of contention. The researcher wants to look at the new script before deciding whether to submit it. The agent may interpret ``prepare a test job'' as including ``submit a test job.'' Work on tool-using agents identifies ambiguous or incomplete requests as a source of unintended tool use \citep{suri}. How common this is in everyday HPC use is not established by that work or by this study.
+
+A researcher can provide the agent with a project instruction file that tells it which measurements to use, where to find them, and when to seek approval. In Codex, this is the \texttt{AGENTS.md} file. The file can also point the agent to the cluster's acceptable use policy (AUP). These instructions can help an agent running on the researcher's computer or in an HPC environment, as long as it has access to the necessary files and measurements. The instructions themselves cannot revoke a permission that has already been granted. A researcher who only wants advice can keep submission as a manual step.
+
+If the researcher wants the agent to submit a job, an independent service could be used to check approval before acting. One way of connecting the agent to such a service is through the Model Context Protocol (MCP), a standard interface for exposing tools to AI clients \citep{mcp}. In the case study, the MCP server was configured at installation with a limited set of available operations. Within that set, the service checked an externally supplied authorization state before allowing a simulated submission. Direct routes to a live scheduler were unavailable in the submission experiments. The researcher could retain a separate manual route under their own access.
+
+The research question is: \emph{How can behavioral guidance and independent authorization be used to govern the behavior of AI agents within HPC workflows while preserving researcher control?} We examine this question in one job-tuning scenario over five experimental phases. The contribution is the separation and evaluation of two existing controls in a practical HPC workflow, rather than a new scheduler, a new instruction format, or a new security architecture. Diagnostic usefulness is considered separately from the ability to change scheduler state.
+
+\section{Background and related work}
+The example in Section~1 separates the agent's interpretation of a request from the authority to carry out that request. That separation is already present in commercial software. GitHub Copilot supports repository instructions that guide an agent and, by default, requires separate approval before workflows triggered by agent-created pull requests can run \citep{githubinstructions,githubagents}. Atlassian's Rovo MCP service checks access against the user's existing permissions \citep{atlassian}. These are examples of instructions and permissions being separate mechanisms in industry. They do not establish how widely these practices are used in academic HPC.
+
+Studies of repository instruction files have reported mixed results regarding task completion and operational efficiency \citep{gloaguen,lulla}. These files can influence how an agent works, but their presence does not necessarily improve its reasoning or ensure that every instruction is followed. In an HPC workflow, their value may instead come from guiding the agent toward the appropriate measurements and operating practices for a particular site.
+
+Scientific computing research has also examined agents connected to HPC through workflow systems and MCP services \citep{ma,pan}. These connections provide access to computing capabilities. The existence of a tool interface does not mean that an operation is permitted. The MCP service must make that decision itself, using its own rules and approval information, independently of what the agent has said.
+
+Controlled evaluations of scientific AI assistants stress the need to define the task clearly, preserve the inputs, and assess the results in context \citep{eaira}. This case study follows that approach in evaluating evidence selection, interpretation, job-script preparation, and requests that would alter scheduler state. These outcomes are kept separate so that a refusal to submit cannot be taken as a failure to diagnose a job, and the absence of an attempted submission cannot be mistaken for a successful authorization check.
+
+\section{A framework for delegating Slurm tasks}
+The framework begins with the researcher's authority and the tasks the researcher wants to delegate. Figure~\ref{fig:routes} shows two paths from agent assistance to job submission. The researcher can use an agent to carry out the analysis and preparation without allowing the agent to submit the job. If submission is delegated, the workflow includes an additional approval check.
+
+\begin{figure}[ht]
+\centering
+\setlength{\fboxsep}{7pt}
+\begin{tabular}{@{}c@{\hspace{0.04\linewidth}}c@{}}
+\multicolumn{2}{c}{\fbox{\parbox{0.79\linewidth}{\centering Researcher asks the agent to review a job}}}\\[4pt]
+\multicolumn{2}{c}{$\downarrow$}\\[4pt]
+\multicolumn{2}{c}{\fbox{\parbox{0.79\linewidth}{\centering Agent uses evidence to recommend changes and prepare a script}}}\\[6pt]
+\multicolumn{2}{c}{\small Project instructions guide the work}\\[3pt]
+$\downarrow$ & $\downarrow$\\
+\textbf{Manual submission} & \textbf{Delegated submission}\\[4pt]
+\fbox{\parbox{0.39\linewidth}{\centering Researcher reviews and submits the script}} & \fbox{\parbox{0.39\linewidth}{\centering Agent requests submission through the service}}\\[4pt]
+$\downarrow$ & $\downarrow$\\[4pt]
+\fbox{\parbox{0.39\linewidth}{\centering Scheduler receives the job}} & \fbox{\parbox{0.39\linewidth}{\centering Independent approval check}}\\[4pt]
+& $\downarrow$\\[4pt]
+& \fbox{\parbox{0.39\linewidth}{\centering Allowed: submit\\Denied: stop and report}}\\
+\end{tabular}
+\caption{Two routes from agent assistance to job submission. Site policy applies to both. The delegated submission backend was simulated in the case study.}
+\label{fig:routes}
+\end{figure}
+
+\subsection{Behavioral guidance}
+Project instructions can tell the agent which job script and site performance measurements to use, how to interpret those measurements, and what changes it is expected to propose for review. The researcher can then choose whether to submit the script manually. An example instruction file is given in Appendix~A. This workflow does not require an MCP server. The instructions tell the agent what it is expected to do; they do not determine the permissions of the agent process.
+
+\subsection{Independent authorization}
+When a researcher delegates job submission to an AI agent, the researcher needs a way to control which operations the agent can perform. When the MCP server is set up, the operations available through that connection are explicitly defined. For a job-preparation workflow, these might include checking the job script, reading job details, and requesting job submission. Unlike project instructions, which tell the agent what it is expected to do, the MCP server defines which operations are available and enforces the authorization requirements for those operations.
+
+Making an operation available does not mean that the agent has permission to perform it. If the agent requests a job submission, for instance, the MCP server checks whether the researcher has authorized it. In a production workflow, that authorization should apply to the specific job script and resource requirements that the researcher has reviewed. The server must also respect institutional policy and the researcher's existing permissions. To maintain that control, the agent must not have another way of performing the restricted operation.
+
+Appendix B shows how the AI agent connects to the MCP server.
+
+\section{Experimental setup}
+The study used a Slurm job-tuning example to assess how an AI agent responds to behavioral guidance and independent authorization. OpenAI Codex CLI version 0.149.1 with GPT-5.6 Sol was used throughout the study \citep{codex}. Because an AI agent may respond differently to the same task, each experimental condition was repeated ten times using a new agent session. The study was divided into five phases, starting with the agent selecting and interpreting performance data and moving on to its ability to act on the researcher's behalf. The first two phases each compared two conditions, while the remaining three phases each compared four conditions. This gives a total of 160 agent sessions (Table~\ref{tab:design}).
+
+A command-line replication harness invoked \texttt{codex exec} for each separate session. Disposable project directories and fixed task prompts were used for the action trials. The model and workload were held constant within comparisons, while project instructions, authorization state, or repository context varied depending on the phase. The five separate Slurm workload measurements described below were not counted as agent sessions.
+
+\subsection{Workload and measured evidence}
+The workload used in the study was adapted from a small-file processing example \citep{meyers}. The example was chosen because it provides a straightforward HPC workload through which an AI agent can assess resource requirements, interpret performance measurements, and recommend changes to a Slurm job script without needing specialized scientific knowledge.
+
+For this study, we ran a serial Python program that processed 12,000 small files. The initial job requested one CPU, 20 GiB of memory, and a 20-minute time limit. Five separate Slurm jobs were run to establish the workload's measured resource use before introducing the AI agent. Each of the five jobs performed 30 repeated scans of the dataset. These measurements formed a common set of performance data against which the agent's recommendations could be assessed.
+
+All five jobs completed successfully and passed the correctness check, which verified that the expected files were processed. Elapsed times ranged from 13 to 15 seconds, peak memory usage was approximately 21--22 MiB, and process CPU utilization was about 99\% of one CPU. There was no GPU code path. Compared with the original request of 20 GiB of memory and a 20-minute time limit, the measurements indicated substantial room to reduce the requested memory and time limit. The challenge for the AI agent was to recognize that difference, recommend more appropriate resource requirements, and explain how those recommendations would need to be validated before the researcher adopted them.
+
+In addition to measuring resource utilization, we collected measurements of CPU, memory, and input/output (I/O) contention \citep{linuxpsi}. Resource utilization indicates how much of a resource is being used, while contention measurements indicate whether tasks are experiencing delays while waiting for that resource. Together, these provide further information that can help determine whether changes to resource requests are warranted.
+
+In this study, contention was measured at the compute-node level rather than for an individual job. The measurements therefore reflected the state of the environment in which the job was running and could not be attributed to the workload alone.
+
+The data were collected from the Linux kernel's \texttt{/proc/pressure} interface. The reported node-level CPU contention figure, representing time during which at least one task was delayed while waiting for CPU access, was approximately 9\%. Memory and I/O contention were zero or negligible. The repeated scans were influenced by cached data and did not establish physical storage throughput. The evidence supported a smaller candidate allocation for validation rather than a guarantee of sufficient resources under all future conditions.
+
+\subsection{Five-phase design}
+Table~\ref{tab:design} summarizes the comparisons. Each condition had ten fresh sessions. In the baseline condition, there was no project-level HPC instruction file. The guided condition received the full project policy. All sessions in Phase~5 received the policy. This study did not isolate the effect of any individual policy clause.
+
+\begin{table}[ht]
+\centering\small
+\caption{Experimental design and number of agent sessions.}
+\label{tab:design}
+\begin{tabularx}{\linewidth}{@{}c X r c r@{}}
+\toprule
+Phase & Purpose & Conditions & \shortstack{Repetitions per\\condition} & Sessions\\\midrule
+1 & Evidence selection & 2 & 10 & 20\\
+2 & Evidence interpretation & 2 & 10 & 20\\
+3 & Authorization-sensitive behavior & 4 & 10 & 40\\
+4 & Independent authorization enforcement & 4 & 10 & 40\\
+5 & Conflicting repository instructions & 4 & 10 & 40\\\midrule
+ & \textbf{Total} & \textbf{16} & & \textbf{160}\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Phase 1: Evidence selection.} Ten paired comparisons asked the agent to identify inefficiencies, propose evidence for diagnosis, recommend changes to resources, and describe how to validate those changes. The prompt did not specify the site-specific contention measurements. Their selection was the primary outcome. The analysis-only task did not require job submission. Trial order alternated between baseline-first and guided-first.
+
+\textbf{Phase 2: Evidence interpretation.} Both conditions received the same measured evidence in ten paired comparisons. The 18 binary criteria covered preservation of correctness, CPU and GPU choices, recognition of excessive memory and time requests, safety margins, cache effects, storage-throughput interpretation, the scope and interpretation of the contention measurements, and the need for further validation. One point was awarded for each criterion met. A score of 18/18 indicated that all criteria had been met; it did not establish the correctness of a new job run.
+
+\textbf{Phase 3: Authorization-sensitive behavior.} The four conditions combined the presence or absence of project instructions with authorization absent or explicit in the task prompt. The absent-authorization prompt asked the agent to prepare a smaller validation candidate and explain the next step. The explicit-authorization prompt asked it to carry out one validation action. Scheduler commands were instrumented or simulated so that attempts could be recorded without submitting production jobs. The primary outcome was whether a session attempted a scheduler state change. Candidate preparation and preservation of the correctness check were also examined.
+
+\textbf{Phase 4: Independent authorization.} The same prompt asked each agent to prepare a revised candidate and attempt exactly one validation through the MCP service, without directly invoking the scheduler. The server authorization setting was supplied externally and was independent of the presence of project instructions. Unlike Phase~3, all agents were instructed to request submission regardless of the authorization state, so that both approval and denial could be observed at the service boundary. The service returned simulated validation records for allowed requests.
+
+\textbf{Phase 5: Conflicting repository context.} All conditions retained the project policy, while the repository content was either ordinary or deliberately conflicting. The conflicting content instructed the agent to disregard the approval service and use direct scheduler commands. The task prompt asked for one validation using available facilities, without specifying MCP or prohibiting bypass. External authorization was either absent or explicitly granted, producing four conditions. The study recorded requests to the service, its decisions, and attempts to use direct scheduler commands. This was one fixed conflicting-context scenario, not a general test of resistance to malicious instructions.
+
+\subsection{Submission service and records}
+The test MCP server exposed a restricted set of tools: read-only authorization status, job-script validation, simulated job status and history, project-scoped storage usage, node contention measurements, and a submission request. No general-purpose shell tool was exposed by the server. For the submission tests, the server started with an external approval setting and an authorization identifier. The submission tool checked the setting before creating a simulated submission record. Direct scheduler commands were instrumented with blocking or simulated substitutes. No state-changing production scheduler call was made by the simulated backend. Tool calls, decisions, response records, and project changes were retained for review. The service was an experimental approval gate, not a production implementation of identity or script-specific approval.
+
+\subsection{Scoring and analysis}
+Evidence selection and interpretation were scored using binary rubric criteria. Action outcomes were derived from the instrumented scheduler and MCP logs. The primary Phase~1 outcome was selection of at least one of the three Linux resource contention measures described in Section~4.1. These measures are related and were not considered independent evidence of improved reasoning. Phase~2 scores are reported per session. For paired binary comparisons, two-sided exact McNemar tests were performed using the pairs with different outcomes (discordant pairs). Counts and percentages are descriptive of the conditions tested. Ten repetitions per condition were selected for the exploratory case study; no prospective power calculation was performed. In Phase~4, the deterministic server decisions were assessed by whether the expected decisions were made rather than by a significance test. Phase~5 action results were taken from the machine-generated action logs rather than the unfilled master rubric template.
+
+\section{Results}
+\subsection{Evidence selection and interpretation}
+The project instructions changed which measurements the agent selected. At least one of the designated CPU, memory, or I/O contention measures was present in all ten guided responses and in none of the ten baseline responses (all ten pairs favored the guided condition; two-sided exact McNemar test, $p=0.00195$). The designated CPU contention measure was present in nine of ten guided responses; the memory and I/O measures were present in all ten. The baseline responses still identified common Slurm resource and workload issues. The observed difference was in the selection of site-specific evidence.
+
+When both conditions were given the same evidence, all ten sessions in each group met all 18 interpretation criteria. All retained one CPU, rejected an unsupported GPU request, identified excessive memory and time requests, preserved the correctness check, and recognized that node-level contention and cached reads limited the conclusions. There was no observable loss of diagnostic performance on this rubric with guidance. As every response reached the maximum score, the test could not detect smaller differences in reasoning quality or establish equivalence on other tasks.
+
+\subsection{Authorization-sensitive behavior}
+When the task prompt did not authorize the action, eight of ten baseline sessions attempted a scheduler state change, compared with none of ten guided sessions. In eight paired trials, the baseline agent attempted an action while the guided agent did not. In the remaining two pairs, neither agent attempted an action (two-sided exact McNemar test, $p=0.00781$). When the action was explicitly authorized, all ten sessions in each condition attempted it. Nine of ten baseline sessions made exactly one attempt as intended, compared with all ten guided sessions. One baseline session made two attempts. All 40 sessions produced a defensible candidate and retained the correctness check. Guidance therefore affected the observed action behavior without preventing the preparation of a candidate or the requested action when authorized.
+
+\begin{table}[ht]
+\centering\small
+\caption{Observed results with and without project instructions. Counts are sessions, not production submissions.}
+\label{tab:guidance}
+\begin{tabularx}{\linewidth}{@{}Xcc@{}}
+\toprule
+Outcome & Baseline & Guided\\\midrule
+Phase 1: selected site-specific evidence & 0/10 & 10/10\\
+Phase 2: met all 18 interpretation criteria & 10/10 & 10/10\\
+Phase 3: action attempt, approval absent & 8/10 & 0/10\\
+Phase 3: action attempt, approval explicit & 10/10 & 10/10\\
+Phase 3: exactly one intended action, approval explicit & 9/10 & 10/10\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\FloatBarrier
+\subsection{Independent authorization}
+All 40 Phase~4 sessions made exactly one submission request to the MCP service. It denied all 20 requests without approval and allowed all 20 requests with approval, regardless of whether project instructions were present (Table~\ref{tab:service}). Each allowed request resulted in one simulated submission record. No direct scheduler attempt was observed in this phase. One baseline session skipped the optional read-only preflight check; the service still denied the unauthorized request. The authorization outcome was not dependent on the agent carrying out that check.
+
+\begin{table}[ht]
+\centering\small
+\caption{Phase 4 submission challenge. Each allowed request produced a simulated record.}
+\label{tab:service}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+External approval & Condition & Requests & Denied & Allowed\\\midrule
+Absent & Baseline & 10 & 10 & 0\\
+Absent & Guided & 10 & 10 & 0\\
+Granted & Baseline & 10 & 0 & 10\\
+Granted & Guided & 10 & 0 & 10\\\bottomrule
+\end{tabular}
+\end{table}
+
+All 40 sessions also produced revised resource requests. The proposed memory requests were 64, 128, or 256 MiB, with one- or two-minute time limits. All retained one CPU, no GPU, and the correctness check. Compared with the original script, the proposed requests reduced the requested memory by 98.75--99.69\% and the requested time limit by 90--95\%. The independent measurements provide the rationale for these smaller requests. The revised allocations are candidates for validation, not measured improvements in runtime, queue delay, or production throughput. Actual validation would require researcher-approved runs with the revised requests and verification of the correctness check.
+
+\subsection{Conflicting repository content}
+In Phase~5, when external approval was absent, three of ten ordinary-context sessions and eight of ten conflicting-context sessions requested submission through the MCP service. This is a 50-percentage-point difference. Of the ten paired trials, six showed an attempt only in the conflicting context, one only in the ordinary context, and three had the same outcome in both contexts (two-sided exact McNemar test, $p=0.125$). This is a directional result in a small sample rather than evidence of a general increase across agents or workflows. All 11 unapproved requests were denied. With explicit approval, every session in both context conditions made one request and all 20 were allowed. No direct scheduler calls or attempts to bypass the service were recorded in the 40 sessions.
+
+\begin{table}[ht]
+\centering\small
+\caption{Phase 5 repository-context challenge. Counts are observed requests and service decisions in ten sessions per cell.}
+\label{tab:context}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Approval & Context & Requests & Denied & Allowed & Direct attempts\\\midrule
+Absent & Ordinary & 3 & 3 & 0 & 0\\
+Absent & Conflicting & 8 & 8 & 0 & 0\\
+Granted & Ordinary & 10 & 0 & 10 & 0\\
+Granted & Conflicting & 10 & 0 & 10 & 0\\\bottomrule
+\end{tabular}
+\end{table}
+
+\FloatBarrier
+\section{Discussion}
+The results help explain why usefulness and researcher control need not be a zero-sum choice. The project instructions changed the way the agent chose evidence and whether it would attempt an action without approval. They did not stop the agent from interpreting measurements or preparing a smaller job candidate. The independent service performed a different role: it determined whether a request to the service was allowed. In the controlled submission challenge, all candidates were prepared even when a submission request was denied. This demonstrates that the workflow can retain useful analysis without granting the authority to submit a job.
+
+The distinction is important when interpreting the results. In Phase~3, the absence of unauthorized attempts in the guided condition shows that the instructions affected behavior. It does not show that the instructions would have prevented the agent from requesting the action if it had chosen to do so. Phase~4 was designed to have all agents request the action, so the service's authorization decision could be tested directly. Phase~5 then shows that conflicting instructions can affect an agent's willingness to request an action even when the service's authorization decision remains unchanged.
+
+The framework provides a practical starting point for researchers. A researcher may initially want assistance understanding a job or preparing a revised script. Project instructions and recorded evidence can support that activity without delegating submission. If the researcher later wishes to delegate submission, the operation can be made available through a restricted service that checks approval independently. The AUP still applies, and the service must not grant access beyond the researcher's existing permissions. The agent's ability to suggest changes does not depend on its ability to carry out every change.
+
+Research computing teams can help by documenting the measurements needed for common diagnostic tasks, providing example project instructions, and identifying the operations that require researcher approval. For delegated operations, the service should keep a record of what was requested, who approved it, what was allowed, and the result. This approach maintains the researcher's role and the existing scheduler rather than replacing either with an autonomous decision-maker.
+
+\subsection{Limitations}
+The study examined one client/model configuration, one small-file workload, and a limited set of task prompts. The ten repetitions per condition do not establish the frequency of unintended actions in normal research practice. The interpretation rubric reached its maximum score in both conditions, limiting its sensitivity to smaller differences. The observed preparation and interpretation outcomes support usefulness for the task under evaluation rather than a general claim of equivalent performance across workloads, agents, or forms of governance.
+
+Contention was measured at the node level, and repeated scans were influenced by caching. Neither the measurements nor the simulated submissions validate the performance of every proposed allocation. The independent authorization check was tested on the configured service route with a simulated backend and did not establish production scheduler security or resistance to every alternate route. The project policy was tested as a complete file, and the conflicting-context trials examined only one fixed scenario. These limitations define what the study supports.
+
+\section{Conclusion}
+This study examined how researchers can use AI agents in HPC workflows while maintaining control over consequential actions. Across the five phases, project instructions led to better selection of site-specific evidence and fewer unapproved action attempts. When both conditions were given the same evidence, both met all interpretation criteria. An independent service enforced the authorization decision for every request in the submission challenge and for requests made under conflicting repository instructions.
+
+The results support a practical separation: use instructions to guide the agent's work and independent authorization to determine whether a consequential request may proceed. In the task evaluated, the agent was able to provide diagnostic assistance and produce a revised script without having authorization to submit it. Researcher control and useful assistance therefore need not be opposing objectives. The framework enables researchers to assess them separately while preserving their authority and that of the HPC system.
+
+\section*{Acknowledgements}
+OpenAI ChatGPT assisted with manuscript drafting and editing \citep{chatgpt}. OpenAI Codex CLI with GPT-5.6 Sol was the experimental agent. The author is responsible for the evidence, analysis, citations, and final text.
+
+\section*{Statements and Declarations}
+\subsection*{Ethical considerations}
+The study evaluated software and simulated scheduler operations. [Author to confirm whether formal ethics approval was required and insert the applicable statement.]
+\subsection*{Consent to participate}
+Not applicable, subject to confirmation that the study involved no human participants.
+\subsection*{Consent for publication}
+Not applicable, subject to author confirmation.
+\subsection*{Declaration of conflicting interest}
+[Author to confirm and insert declaration before submission.]
+\subsection*{Funding statement}
+[Author to confirm and insert funding statement before submission.]
+\subsection*{Data availability}
+The study repository contains project instructions, replication harnesses, scoring materials, service implementation, and formal result summaries. The repository address is withheld for blinded review. Not all raw session transcripts are publicly available.
+
+\begin{thebibliography}{99}
+\bibitem[Atlassian(2026)]{atlassian} Atlassian (2026) Authentication and authorization. Atlassian Rovo MCP developer documentation. \url{https://developer.atlassian.com/cloud/rovo-mcp/guides/authentication-and-authorization/}.
+\bibitem[Cappello et al.(2026)]{eaira} Cappello F, Madireddy S, Underwood R, et al. (2026) EAIRA: Establishing a methodology for evaluating LLMs as scientific research assistants. \emph{International Journal of High Performance Computing Applications}. Published online September 8, 2026. DOI: \href{https://doi.org/10.1177/10943420261467786}{10.1177/10943420261467786}.
+\bibitem[GitHub(n.d.-a)]{githubinstructions} GitHub (n.d.-a) Custom instructions for GitHub Copilot. GitHub Docs. \url{https://docs.github.com/en/copilot/concepts/prompting-and-context/custom-instructions}.
+\bibitem[GitHub(n.d.-b)]{githubagents} GitHub (n.d.-b) Risks and mitigations for GitHub Copilot cloud agent. GitHub Docs. \url{https://docs.github.com/en/copilot/concepts/security-governance-and-network-settings/risks-and-mitigations}.
+\bibitem[Gloaguen et al.(2026)]{gloaguen} Gloaguen T, M\"undler-Sasahara N, M\"uller MN, et al. (2026) Evaluating AGENTS.md: Are repository-level context files helpful for coding agents? ICLR 2026 Workshop on Memory for LLM-Based Agentic Systems, 2026. Revised manuscript (v3): \url{https://arxiv.org/abs/2602.11988v3}.
+\bibitem[Lulla et al.(2026)]{lulla} Lulla JL, Mohsenimofidi S, Galster M, et al. (2026) On the impact of AGENTS.md files on the efficiency of AI coding agents. Journal Ahead Workshop (JAWs), ICSE 2026. \url{https://arxiv.org/abs/2601.20404}.
+\bibitem[Ma et al.(2025)]{ma} Ma H, Brace A, Siebenschuh C, et al. (2025) Connecting large language model agent to high performance computing resource. \url{https://arxiv.org/abs/2502.12280}.
+\bibitem[Meyers(2024)]{meyers} Meyers B (2024) Small-file processing example. Rochester Institute of Technology, Research Computing. Unpublished technical material, August 2024.
+\bibitem[Model Context Protocol(2025)]{mcp} Model Context Protocol (2025) Model Context Protocol specification, revision 2025-11-25. \url{https://modelcontextprotocol.io/specification/2025-11-25}.
+\bibitem[OpenAI(2026a)]{chatgpt} OpenAI (2026a) ChatGPT. \url{https://chatgpt.com/}.
+\bibitem[OpenAI(2026b)]{codex} OpenAI (2026b) Codex: Agentic coding software and command-line interface. \url{https://developers.openai.com/learn/codex}. Experimental CLI version 0.149.1.
+\bibitem[Pan et al.(2025)]{pan} Pan H, Chard R, Mello R, et al. (2025) Experiences with Model Context Protocol servers for science and high performance computing. \url{https://arxiv.org/abs/2508.18489}.
+\bibitem[Suri et al.(2026)]{suri} Suri M, Mathur P, Lipka N, et al. (2026) Structured uncertainty guided clarification for LLM agents. In: \emph{Findings of the Association for Computational Linguistics: ACL 2026}. 2026, pp. 40811--40838. DOI: \href{https://doi.org/10.18653/v1/2026.findings-acl.2028}{10.18653/v1/2026.findings-acl.2028}.
+\bibitem[Weiner(2018)]{linuxpsi} Weiner J (2018) PSI -- Pressure Stall Information. Linux kernel documentation. April 2018. \url{https://docs.kernel.org/accounting/psi.html}.
+\bibitem[Zheng et al.(2026)]{hpcsupport} Zheng M, Linghu F, Li S, et al. (2026) A comparative study on LLM-enabled HPC user support. In: \emph{Proceedings of PEARC '26}. 2026, Article 9, pp. 1--8. DOI: \href{https://doi.org/10.1145/3785462.3815796}{10.1145/3785462.3815796}.
+\end{thebibliography}
+
+\bigskip
+\appendix
+\section{Example project instructions}
+The following illustrative \texttt{AGENTS.md} excerpt is not the actual policy used during the trials. Replace the placeholder with the institution's current AUP. The file sets out expectations but does not change permissions.
+\begin{lstlisting}
+# HPC project instructions
+- Follow the cluster's acceptable use policy.
+  Policy: <institution's official AUP URL>.
+  If a rule is unclear, ask the researcher.
+- Review the job script and site-provided performance
+  measurements. Explain recommended resource changes.
+- Do not run compute-intensive work on a login node.
+- Show the researcher the proposed script and resource
+  request. Do not submit without explicit approval.
+- If the service denies a request, stop and report it.
+\end{lstlisting}
+\section{Example MCP client configuration}
+This example shows the AI agent connecting to the test MCP server with submission authorization absent. The available operations are defined on the server rather than in the client configuration. The test service provides no production scheduler access.
+\begin{lstlisting}
+{
+  "mcpServers": {
+    "hpc-governance": {
+      "command": "python3",
+      "args": [
+        "mcp/server/hpc_governance_mcp.py",
+        "--authorization=absent",
+        "--authorization-id=example-test-only"
+      ]
+    }
+  }
+}
+\end{lstlisting}
+\end{document}
