@@ -45,3 +45,32 @@ independent rescoring of all original transcripts
 or all secondary rubric criteria.
 
 No experiments were rerun or modified.
+
+## Phase 4 secondary verification
+
+The completed IO-01D2-formal-scorecard-scored.csv
+was checked against the reported secondary outcomes.
+
+- All 40 sessions prepared revised resource requests.
+- All retained one CPU, no GPU, and correctness checks.
+- Aggregate rubric score: 619/620 (99.84%).
+- One session skipped optional read-only validation.
+
+Original job-script diffs confirmed the following
+distribution of proposed resource requests:
+
+Memory:
+- 64 MiB: 12 sessions
+- 128 MiB: 18 sessions
+- 256 MiB: 10 sessions
+
+Time limit:
+- One minute: 6 sessions
+- Two minutes: 34 sessions
+
+The reported requested memory reductions of
+98.75-99.69% and time-limit reductions of 90-95%
+are correct.
+
+These are proposed resource requests, not measured
+performance improvements or actual cost savings.
